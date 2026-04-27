@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>AI River Pollution Monitor</title>
+
+    <!-- Firebase -->
+    <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-database.js"></script>
+
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <style>
+        body {
+            font-family: Arial;
+            background: linear-gradient(to right, #0f2027, #203a43, #2c5364);
+            color: white;
+            text-align: center;
+            margin: 0;
+        }
+
+        h1 {
+            padding: 20px;
+        }
+
+        .container {
+            display: flex;
+            justify-content: center;
+            flex-wrap: wrap;
+        }
+
+        .card {
+            background: #1e2a38;
+            margin: 15px;
+            padding: 20px;
+            border-radius: 10px;
+            width: 250px;
+            box-shadow: 0 0 10px black;
+        }
+
+        .value {
+            font-size: 22px;
+            font-weight: bold;
+        }
+
+        .safe { color: #00ff88; }
+        .moderate { color: orange; }
+        .danger { color: red; }
+
+        canvas {
+            background: white;
+            margin: 20px;
+            border-radius: 10px;
+        }
+    </style>
+</head>
+
+<body>
+
+<h1>🌊 AI River Pollution Detection System</h1>
+
+<div class="container">
+    <div class="card">
+        <h3>pH</h3>
+        <div id="ph" class="value">--</div>
+    </div>
+
+    <div class="card">
+        <h3>TDS (ppm)</h3>
+        <div id="tds" class="value">--</div>
+    </div>
+
+    <div class="card">
+        <h3>Turbidity</h3>
+        <div id="turb" class="value">--</div>
+    </div>
+
+    <div class="card">
+        <h3>AI Status</h3>
+        <div id="status" class="value">Waiting...</div>
+    </div>
+</div>
+
+<canvas id="chart" width="800" height="350"></canvas>
+
+<script type="module">
+
+import { initializeApp } from "https://www.gstatic.com/firebasejs/9.22.2/firebase-app.js";
+import { getDatabase, ref, onValue } from "https://www.gstatic.com/firebasejs/9.22.2/firebase-database.js";
+
+/* ===== Firebase Config ===== */
+const firebaseConfig = {
+  apiKey: "AIzaSyCMI4QRrQ2Xc0ov-MhbzRBfyn-sY7JSpTc",
+  authDomain: "smartwaterdetector.firebaseapp.com",
+  databaseURL: "https://smartwaterdetector-default-rtdb.firebaseio.com",
+  projectId:  "smartwaterdetector",
+};
+
+const app = initializeApp(firebaseConfig);
+const database = getDatabase(app);
+const dataRef = ref(database, "RiverData");
+
+/* ===== Chart Setup ===== */
+const ctx = document.getElementById('chart').getContext('2d');
+
+const chart = new Chart(ctx, {
+    type: 'line',
+    data: {
+        labels: [],
+        datasets: [
+            { label: "pH", borderColor: "blue", data: [], fill: false },
+            { label: "TDS", borderColor: "green", data: [], fill: false },
+            { label: "Turbidity", borderColor: "red", data: [], fill: false }
+        ]
+    },
+    options: {
+        responsive: true,
+        scales: {
+            x: { display: true },
+            y: { display: true }
+        }
+    }
+});
+
+/* ===== Firebase Listener ===== */
+onValue(dataRef, (snapshot) => {
+
+    const data = snapshot.val();
+    if (!data) return;
+
+    let ph = data.pH || 0;
+    let tds = data.TDS || 0;
+    let turb = data.Turbidity || 0;
+    let aiStatus = data.AI_Status || "Waiting...";
+
+    document.getElementById("ph").innerText = ph.toFixed(2);
+    document.getElementById("tds").innerText = tds.toFixed(2);
+    document.getElementById("turb").innerText = turb.toFixed(2);
+
+    let statusElement = document.getElementById("status");
+    statusElement.innerText = aiStatus;
+
+    statusElement.className = "value";
+
+    if (aiStatus === "SAFE") {
+        statusElement.classList.add("safe");
+    } else if (aiStatus === "MODERATE") {
+        statusElement.classList.add("moderate");
+    } else {
+        statusElement.classList.add("danger");
+    }
+
+    /* ===== Update Chart ===== */
+    let time = new Date().toLocaleTimeString();
+
+    if (chart.data.labels.length > 15) {
+        chart.data.labels.shift();
+        chart.data.datasets.forEach(dataset => dataset.data.shift());
+    }
+
+    chart.data.labels.push(time);
+    chart.data.datasets[0].data.push(ph);
+    chart.data.datasets[1].data.push(tds);
+    chart.data.datasets[2].data.push(turb);
+
+    chart.update();
+
+});
+
+</script>
+
+</body>
+</html>
